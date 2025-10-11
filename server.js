@@ -13,9 +13,15 @@ app.use(cors({
 }));
 app.use(express.json());
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/kryptonics', {
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/kryptonics';
+console.log('Connecting to MongoDB...');
+mongoose.connect(MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
+}).then(() => {
+  console.log('MongoDB connected successfully');
+}).catch(err => {
+  console.error('MongoDB connection error:', err.message);
 });
 
 app.use('/api/auth', authRoutes);
