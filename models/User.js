@@ -24,8 +24,9 @@ const userSchema = new mongoose.Schema({
   },
   isVerified: {
     type: Boolean,
-    default: true,
+    default: false,
   },
+  verificationToken: String,
   lastLogin: Date,
 }, {
   timestamps: true,

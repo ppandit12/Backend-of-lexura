@@ -1,9 +1,12 @@
 const express = require('express');
-const { requestMagicLink, verifyMagicLink, connectWallet } = require('../controllers/authController');
+const { requestMagicLink, verifyMagicLink, connectWallet, signup, login, verifyEmail } = require('../controllers/authController');
 const { authenticate, authorizeAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
+router.post('/signup', signup);
+router.post('/login', login);
+router.get('/verify/:token', verifyEmail);
 router.post('/magic-link', requestMagicLink);
 router.get('/magic-login/:token', verifyMagicLink);
 router.post('/wallet-connect', connectWallet);

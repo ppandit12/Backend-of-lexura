@@ -26,4 +26,21 @@ const sendMagicLink = async (email, token) => {
   await transporter.sendMail(mailOptions);
 };
 
-module.exports = { sendMagicLink };
+const sendVerificationEmail = async (email, token) => {
+  const verificationUrl = `${process.env.CLIENT_URL || 'http://localhost:8080'}/verify/${token}`;
+  
+  const mailOptions = {
+    from: process.env.EMAIL_USER,
+    to: email,
+    subject: 'Verify Your Email',
+    html: `
+      <h2>Email Verification</h2>
+      <p>Click the link below to verify your email:</p>
+      <a href="${verificationUrl}" style="display:inline-block;padding:12px 24px;background:#0066ff;color:white;text-decoration:none;border-radius:6px;">Verify Email</a>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+};
+
+module.exports = { sendMagicLink, sendVerificationEmail };

@@ -7,6 +7,12 @@ const authRoutes = require('./routes/auth');
 
 const app = express();
 
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  console.log('Origin:', req.headers.origin);
+  next();
+});
+
 app.use(cors({
   origin: ['http://localhost:8080', 'http://localhost:8081', 'https://kyptronix-wallet.netlify.app', 'http://localhost:8082', 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
   credentials: true
