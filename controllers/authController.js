@@ -6,11 +6,13 @@ const { sendMagicLink, sendVerificationEmail } = require('../services/emailServi
 
 const requestMagicLink = async (req, res) => {
   try {
+    console.log('[MAGIC-LINK] Request:', req.body);
     const { email } = req.body;
 
     let user = await User.findOne({ email });
     
     if (!user) {
+      console.log('[MAGIC-LINK] Creating new user');
       user = new User({
         email,
         password: crypto.randomBytes(32).toString('hex'),
@@ -26,11 +28,14 @@ const requestMagicLink = async (req, res) => {
       { expiresIn: '10m' }
     );
 
+    console.log('[MAGIC-LINK] Sending email to:', email);
     await sendMagicLink(email, magicToken);
+    console.log('[MAGIC-LINK] Email sent successfully');
 
     res.json({ message: 'Magic link sent to your email' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+    console.error('[MAGIC-LINK] Error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
 
