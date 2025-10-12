@@ -1,18 +1,72 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+// Email service configuration - supports Resend (production) and Gmail (development)
+const createEmailService = () => {
+  const emailProvider = process.env.EMAIL_PROVIDER || 'console';
+              console.log(process.env.EMAIL_USER,process.env.EMAIL_PASS)
+
+  console.log(`📧 Email Service: ${emailProvider}`);
+
+  // Resend API for production (works on Render, Vercel, etc.)
+  if (emailProvider === 'resend' && process.env.RESEND_API_KEY) {
+    const Resend = require('resend').Resend;
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    
+    return {
+      sendMail: async (mailOptions) => {
+        try {
+            console.log(process.env.EMAIL_USER,process.env.EMAIL_PASS)
+
+          const data = await resend.emails.send({
+            from: mailOptions.from || 'Kryptronix <onboarding@resend.dev>',
+            to: mailOptions.to,
+            subject: mailOptions.subject,
+            html: mailOptions.html || mailOptions.text,
+          });
+          console.log('✅ Email sent via Resend:', data.id);
+          return { messageId: data.id };
+        } catch (error) {
+          console.error('❌ Resend email error:', error);
+          throw error;
+        }
+      }
+    };
+  }
+
+  // Gmail SMTP for local development
+  console.log(process.env.EMAIL_USER,process.env.EMAIL_PASS)
+  if (emailProvider === 'gmail' && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    return nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+  }
+
+  // If no valid email configuration, throw error
+  console.error('❌ Email service not configured properly!');
+  console.error('💡 Configure email in your .env file:');
+  console.error('   For Gmail (local):');
+  console.error('   EMAIL_PROVIDER=gmail');
+  console.error('   EMAIL_USER=your-email@gmail.com');
+  console.error('   EMAIL_PASS=your-app-password');
+  console.error('   ');
+  console.error('   For Resend (production):');
+  console.error('   EMAIL_PROVIDER=resend');
+  console.error('   RESEND_API_KEY=re_your_key');
+  console.error('   EMAIL_USER=Kryptronix <onboarding@resend.dev>');
+  throw new Error('Email service not configured. Please check your .env file.');
+};
+
+const emailService = createEmailService();
 
 const sendMagicLink = async (email, token) => {
   const magicUrl = `${process.env.CLIENT_URL}/magic-login/${token}`;
   
-  await transporter.sendMail({
-    from: process.env.EMAIL_USER,
+  await emailService.sendMail({
+    from: process.env.EMAIL_USER || 'noreply@kryptronix.com',
     to: email,
     subject: 'Your Magic Login Link ✨',
     html: `
@@ -57,8 +111,8 @@ const sendMagicLink = async (email, token) => {
 const sendVerificationEmail = async (email, token) => {
   const verificationUrl = `${process.env.CLIENT_URL || 'http://localhost:8080'}/verify/${token}`;
   
-  await transporter.sendMail({
-    from: process.env.EMAIL_USER,
+  await emailService.sendMail({
+    from: process.env.EMAIL_USER || 'noreply@kryptronix.com',
     to: email,
     subject: 'Verify Your Email ✅',
     html: `
