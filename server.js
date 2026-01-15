@@ -82,7 +82,7 @@ console.log(`JWT_SECRET: ${process.env.JWT_SECRET ? '✅ Set' : '❌ Not set'}`)
 console.log(`CLIENT_URL: ${process.env.CLIENT_URL || 'Not set'}`);
 console.log(`EMAIL_PROVIDER: ${process.env.EMAIL_PROVIDER || 'console'}`);
 
-console.log('\n📦 Connecting to MongoDB...');
+console.log('\n📦 Connecting to MongoDB...',MONGODB_URI);
 mongoose.connect(MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,

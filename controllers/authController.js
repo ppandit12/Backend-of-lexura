@@ -7,14 +7,8 @@ const { sendMagicLink, sendVerificationEmail } = require('../services/emailServi
 const requestMagicLink = async (req, res) => {
   try {
     console.log('\n🔐 [MAGIC-LINK] ===== REQUEST STARTED =====');
-    console.log('[MAGIC-LINK] Request Headers:', {
-      'content-type': req.headers['content-type'],
-      'user-agent': req.headers['user-agent'],
-      origin: req.headers.origin
-    });
     console.log('[MAGIC-LINK] Request Body:', req.body);
-
-    const { email, role } = req.body;
+    const { email } = req.body;
 
     if (!email) {
       console.error('[MAGIC-LINK] ❌ No email provided');
@@ -22,52 +16,44 @@ const requestMagicLink = async (req, res) => {
     }
 
     console.log(`[MAGIC-LINK] 📧 Processing magic link request for: ${email}`);
-
     let user = await User.findOne({ email });
-    console.log(`[MAGIC-LINK] 👤 User lookup result: ${user ? 'Found existing user' : 'Creating new user'}`);
 
     if (!user) {
       console.log('[MAGIC-LINK] 🆕 Creating new user account');
       user = new User({
         email,
         password: crypto.randomBytes(32).toString('hex'),
-        role: role || 'user',
+        role: 'user',
         isVerified: true,
       });
       await user.save();
       console.log(`[MAGIC-LINK] ✅ New user created with ID: ${user._id}`);
-    } else {
-      console.log(`[MAGIC-LINK] 📋 Existing user details:`, {
-        id: user._id,
-        role: user.role,
-        isVerified: user.isVerified,
-        lastLogin: user.lastLogin
-      });
     }
 
-    const magicToken = jwt.sign(
-      { userId: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '10m' }
-    );
-    console.log(`[MAGIC-LINK] 🎫 Magic token generated (expires in 10 minutes)`);
-
+    const magicToken = jwt.sign({ userId: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '10m' });
     const magicUrl = `${process.env.CLIENT_URL}/magic-login/${magicToken}`;
-    console.log(`[MAGIC-LINK] 🔗 Magic link URL: ${magicUrl}`);
-
+    
+    // Store token hash and reset used flag
+    const tokenHash = crypto.createHash('sha256').update(magicToken).digest('hex');
+    user.magicLinkToken = tokenHash;
+    user.magicLinkUsed = false;
+    await user.save();
+    console.log(`[MAGIC-LINK] 🔐 Token stored and marked as unused`);
+    
     console.log(`[MAGIC-LINK] 📨 Sending email to: ${email}`);
     await sendMagicLink(email, magicToken);
 
     console.log(`[MAGIC-LINK] ✅ Magic link email sent successfully`);
     console.log('[MAGIC-LINK] ===== REQUEST COMPLETED =====\n');
-
     res.json({ message: 'Magic link sent to your email' });
+
   } catch (error) {
-    console.error('[MAGIC-LINK] ❌ Error occurred:', error.message);
-    console.error('[MAGIC-LINK] Stack trace:', error.stack);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    // This block will now catch detailed errors from the Nodemailer service
+    console.error('[MAGIC-LINK] ❌ An error stopped the request:', error.message);
+    res.status(500).json({ message: 'Server error: Could not send magic link.', error: error.message });
   }
 };
+
 
 const connectWallet = async (req, res) => {
   try {
@@ -274,6 +260,13 @@ const verifyMagicLink = async (req, res) => {
       return res.status(401).json({ message: 'Invalid token' });
     }
 
+    // Check if token has already been used
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    if (user.magicLinkUsed || user.magicLinkToken !== tokenHash) {
+      console.error(`[MAGIC-LINK-VERIFY] ❌ Token already used or invalid for user: ${user.email}`);
+      return res.status(401).json({ message: 'This magic link has already been used or is invalid' });
+    }
+
     console.log(`[MAGIC-LINK-VERIFY] 👤 User found: ${user.email} (ID: ${user._id})`);
     console.log(`[MAGIC-LINK-VERIFY] 📋 User details:`, {
       role: user.role,
@@ -282,8 +275,11 @@ const verifyMagicLink = async (req, res) => {
       walletAddress: user.walletAddress || 'Not connected'
     });
 
+    // Mark token as used
+    user.magicLinkUsed = true;
     user.lastLogin = new Date();
     await user.save();
+    console.log(`[MAGIC-LINK-VERIFY] 🔒 Token marked as used`);
     console.log(`[MAGIC-LINK-VERIFY] 📅 Updated last login time`);
 
     const sessionToken = jwt.sign(
